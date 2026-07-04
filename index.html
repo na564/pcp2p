@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PC Value Model</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">PC build performance-per-pound modeller</p>
+      <h1>PC Value Model</h1>
+      <p class="lead">Compare builds using workload-weighted performance, threshold-based RAM/VRAM, iGPU fallback, active-storage scoring, and constraint penalties.</p>
+    </div>
+    <div class="hero-card">
+      <strong>Default profile</strong>
+      <span>Neutral: 50% gaming / 50% workstation aggregate</span>
+      <small>Workstation aggregate = compile, render/encode, VM/multitasking.</small>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel formula-panel">
+      <div>
+        <h2>Model</h2>
+        <p>
+          The total score is the geometric product of workload scores. Each workload combines CPU, GPU, RAM, VRAM, active storage, sustained performance, and constraint factors.
+        </p>
+      </div>
+      <pre><code>Pᵢ = ∏₍w₎ [ CPUᵢ,w^c · GPUᵢ,w^g · RAMᵢ,w^r · VRAMᵢ,w^v · IOᵢ,w^d · SUSTAINᵢ,w^s · LIMITᵢ,w ]^Ww
+
+Valueᵢ = Pᵢ / Priceᵢ
+
+CPUᵢ,w = 1 / ((1-pw)/Sᵢ + pw/Mᵢ) · Kᵢ^kw · Hᵢ^hw
+Hᵢ = √((coresᵢ/cores₀) · (threadsᵢ/threads₀))</code></pre>
+    </section>
+
+    <section class="grid two">
+      <section class="panel">
+        <div class="section-head">
+          <div>
+            <h2>Workload weights</h2>
+            <p>Neutral does not give special top-level privilege to either gaming or workstation use.</p>
+          </div>
+          <div class="button-row">
+            <button data-profile="neutral">Neutral</button>
+            <button data-profile="gaming">Gaming</button>
+            <button data-profile="workstation">Workstation</button>
+            <button data-profile="balanced-all">Equal workloads</button>
+          </div>
+        </div>
+        <div id="weightControls" class="weights"></div>
+        <div class="muted small">Weights are normalized automatically before scoring.</div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <div>
+            <h2>PCPartPicker / paste import</h2>
+            <p>Paste a copied parts table, exported text, or a PCPartPicker URL plus the copied table. Browser-only apps cannot reliably fetch PCPartPicker pages directly due to CORS, so this importer parses user-supplied text.</p>
+          </div>
+        </div>
+        <textarea id="pasteBox" placeholder="Paste PCPartPicker table/text here. Example: CPU AMD Ryzen 9 5950X ... £299.99"></textarea>
+        <div class="button-row">
+          <button id="parsePaste">Parse into editor</button>
+          <button id="clearPaste" class="secondary">Clear</button>
+        </div>
+        <p id="parseStatus" class="small muted"></p>
+      </section>
+    </section>
+
+    <section class="grid two">
+      <section class="panel">
+        <div class="section-head">
+          <div>
+            <h2>Build editor</h2>
+            <p>Create or edit a build. If no discrete GPU is selected, the app uses the CPU's iGPU where available.</p>
+          </div>
+        </div>
+        <form id="buildForm" class="form-grid">
+          <label>Build name<input id="name" required /></label>
+          <label>Price (£)<input id="price" type="number" step="0.01" min="0" required /></label>
+          <label>CPU<select id="cpu"></select></label>
+          <label>Discrete GPU<select id="gpu"></select></label>
+          <label>RAM capacity (GB)<input id="ramGB" type="number" min="1" step="1" required /></label>
+          <label>RAM speed (MT/s)<input id="ramMT" type="number" min="400" step="1" required /></label>
+          <label>CAS latency<input id="ramCL" type="number" min="1" step="1" required /></label>
+          <label>Memory channels<select id="channels"><option value="1">Single</option><option value="2">Dual</option><option value="4">Quad</option></select></label>
+          <label>Active SSD capacity (GB)<input id="ssdGB" type="number" min="0" step="1" required /></label>
+          <label>Active SSD seq. speed (MB/s)<input id="ssdMBs" type="number" min="0" step="1" required /></label>
+          <label>Sustained perf. factor<input id="sustain" type="number" min="0.5" max="1.1" step="0.01" required /></label>
+          <label>PCIe / platform limit<input id="platformLimit" type="number" min="0.2" max="1" step="0.01" required /></label>
+          <label>Power / thermal limit<input id="powerLimit" type="number" min="0.2" max="1" step="0.01" required /></label>
+          <label>Notes<textarea id="notes" placeholder="Optional notes, e.g. board, cooler, PSU"></textarea></label>
+        </form>
+        <div class="button-row form-actions">
+          <button id="saveBuild">Save build</button>
+          <button id="newBuild" class="secondary">New</button>
+          <button id="resetSamples" class="secondary">Reset samples</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <div>
+            <h2>Builds</h2>
+            <p>Select a baseline for normalization. Value index = performance index / price index.</p>
+          </div>
+        </div>
+        <label class="baseline-label">Baseline build<select id="baseline"></select></label>
+        <div id="buildCards" class="cards"></div>
+      </section>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Results</h2>
+          <p>Indexes are relative to the selected baseline. Higher is better.</p>
+        </div>
+        <button id="exportJson" class="secondary">Export JSON</button>
+      </div>
+      <div class="table-wrap">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>Build</th>
+              <th>Gaming</th>
+              <th>Compile</th>
+              <th>Render/encode</th>
+              <th>VM/multitask</th>
+              <th>Total perf.</th>
+              <th>Price</th>
+              <th>Value</th>
+              <th>GPU source</th>
+              <th>Warnings</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="bars" class="bars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Component database</h2>
+      <p class="muted">Starter values are deliberately editable in <code>app.js</code>. For production, replace these with a maintained benchmark database and price feed.</p>
+      <details>
+        <summary>Show bundled CPU and GPU references</summary>
+        <div class="table-wrap"><table id="dbTable"></table></div>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <span>Static MVP. Runs locally or on GitHub Pages/Netlify.</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
