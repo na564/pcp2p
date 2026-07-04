@@ -1,6 +1,6 @@
 # PC Value Model
 
-A static web app for comparing PC builds by workload-weighted performance-per-price.
+A WIP static web app for comparing PC builds by workload-weighted performance-per-price, with the intended functionalities described below.
 
 ## What it does
 
